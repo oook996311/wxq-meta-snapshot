@@ -34,12 +34,22 @@ META = ROOT / "data" / "meta"
 API = "https://api.datatft.com/wzwxq"
 UA = "wxq-copilot/0.1 (personal research, 1 req/day)"
 
-# 端点：name → (method, path)
+# 端点：name → 候选 [(method, path), ...]（按顺序试，第一个 code==1 的胜出）
+#
+# **为什么给候选**：2026-12-05 实测，机房 IP 下 `version=v1` 的 rankings/trends 返回
+# 「该版本数据暂无」——不是限流，是数据版本换了。equipment-fit 不受影响（它不带 version）。
+RANKING_VERSIONS = ["v1", "v2", "v3", "v4"]
+
+
+def _cands(tpl: str) -> list[tuple[str, str]]:
+    return [("GET", tpl.format(v=v)) for v in RANKING_VERSIONS]
+
+
 ENDPOINTS = {
-    "rankings-heroes": ("GET", "/rankings/heroes?time=7&version=v1"),
-    "rankings-equipment": ("GET", "/rankings/equipment?time=7&version=v1"),
-    "equipment-fit": ("POST", "/equipment-fit"),
-    "trend-hero": ("GET", "/ranking-trends?type=hero&time=7&version=v1"),
+    "rankings-heroes": _cands("/rankings/heroes?time=7&version={v}"),
+    "rankings-equipment": _cands("/rankings/equipment?time=7&version={v}"),
+    "equipment-fit": [("POST", "/equipment-fit")],
+    "trend-hero": _cands("/ranking-trends?type=hero&time=7&version={v}"),
 }
 
 
@@ -56,9 +66,7 @@ def _proxy_opener():
     return urllib.request.build_opener()
 
 
-def pull(name: str, timeout: int = 30) -> dict:
-    """拉一个端点。返回 {ok, body|reason}，**不做落盘**。"""
-    method, path = ENDPOINTS[name]
+def _pull_one(name: str, method: str, path: str, timeout: int) -> dict:
     url = API + path
     data = b"{}" if method == "POST" else None
     req = urllib.request.Request(url, data=data, method=method, headers={
@@ -67,18 +75,34 @@ def pull(name: str, timeout: int = 30) -> dict:
         with _proxy_opener().open(req, timeout=timeout) as r:
             raw = r.read().decode("utf-8")
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        return {"ok": False, "reason": f"{name}: 网络失败 {e}"}
+        return {"ok": False, "reason": f"网络失败 {e}"}
     try:
         body = json.loads(raw)
     except json.JSONDecodeError:
-        return {"ok": False, "reason": f"{name}: 响应不是 JSON"}
+        return {"ok": False, "reason": "响应不是 JSON"}
     # 护栏 1：软失败
     if body.get("code") != 1 or body.get("data") is None:
         return {"ok": False,
-                "reason": f"{name}: 数据源异常 code={body.get('code')} "
-                          f"{body.get('message', '')}".strip(),
+                "reason": f"code={body.get('code')} {body.get('message', '')}".strip(),
                 "soft_fail": True}
-    return {"ok": True, "body": body, "raw": raw}
+    return {"ok": True, "body": body, "raw": raw, "path": path}
+
+
+def pull(name: str, timeout: int = 30) -> dict:
+    """拉一个端点（按候选顺序试）。返回 {ok, raw, path|reason}，**不做落盘**。"""
+    last = None
+    for method, path in ENDPOINTS[name]:
+        r = _pull_one(name, method, path, timeout)
+        if r["ok"]:
+            r["tried"] = path
+            return r
+        last = r
+        # 网络级失败（非软失败）直接放弃，不换版本硬试
+        if not r.get("soft_fail"):
+            break
+    return {"ok": False,
+            "reason": f"{name}: {last['reason'] if last else '无候选'}",
+            "soft_fail": bool(last and last.get("soft_fail"))}
 
 
 def _sha(text: str) -> str:
@@ -98,7 +122,8 @@ def fetch(date: str, dry_run: bool = False) -> dict:
     """抓取并落盘。返回汇总。"""
     if dry_run:
         return {"dry_run": True, "date": date,
-                "endpoints": [f"{m} {API}{p}" for m, p in ENDPOINTS.values()],
+                "endpoints": {name: [f"{m} {API}{p}" for m, p in cands]
+                              for name, cands in ENDPOINTS.items()},
                 "out": str(META / date)}
 
     outdir = META / date
@@ -168,7 +193,8 @@ def _check() -> int:
     assert set(ENDPOINTS) == {"rankings-heroes", "rankings-equipment",
                               "equipment-fit", "trend-hero"}
     print("PASS: 软失败识别 / 冻结判定 / sha 去重 / 端点定义")
-    print(f"  端点：{[f'{m} {p}' for m, p in ENDPOINTS.values()]}")
+    for name, cands in ENDPOINTS.items():
+        print(f"  {name}: {len(cands)} 个候选 → {cands[0][1]}")
     print(f"  输出：{META}/<date>/")
     return 0
 
