@@ -1,0 +1,27 @@
+{
+ "date": "2026-12-05",
+ "fetched_at": "2026-12-05T16:36:51+08:00",
+ "source": "api.datatft.com/wzwxq（社区统计，第 4 档证据）",
+ "files": {
+  "equipment-fit": "131704d2cbb30c16"
+ },
+ "failed": [
+  {
+   "name": "rankings-heroes",
+   "reason": "rankings-heroes: 数据源异常 code=42000 该版本数据暂无，请切换其他版本",
+   "soft_fail": true
+  },
+  {
+   "name": "rankings-equipment",
+   "reason": "rankings-equipment: 数据源异常 code=42000 该版本数据暂无，请切换其他版本",
+   "soft_fail": true
+  },
+  {
+   "name": "trend-hero",
+   "reason": "trend-hero: 数据源异常 code=42000 该版本数据暂无，请切换其他版本",
+   "soft_fail": true
+  }
+ ],
+ "frozen": false,
+ "prev": null
+}
