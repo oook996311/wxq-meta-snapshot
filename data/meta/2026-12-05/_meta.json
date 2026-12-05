@@ -1,27 +1,14 @@
 {
  "date": "2026-12-05",
- "fetched_at": "2026-12-05T16:40:19+08:00",
+ "fetched_at": "2026-12-05T16:41:27+08:00",
  "source": "api.datatft.com/wzwxq（社区统计，第 4 档证据）",
  "files": {
-  "equipment-fit": "131704d2cbb30c16"
+  "rankings-heroes": "d8ed1fd84fc2c59b",
+  "rankings-equipment": "cc0576062efd4adf",
+  "equipment-fit": "131704d2cbb30c16",
+  "trend-hero": "11b3a43c5588eea9"
  },
- "failed": [
-  {
-   "name": "rankings-heroes",
-   "reason": "rankings-heroes: code=42000 该版本数据暂无，请切换其他版本",
-   "soft_fail": true
-  },
-  {
-   "name": "rankings-equipment",
-   "reason": "rankings-equipment: code=42000 该版本数据暂无，请切换其他版本",
-   "soft_fail": true
-  },
-  {
-   "name": "trend-hero",
-   "reason": "trend-hero: code=42000 该版本数据暂无，请切换其他版本",
-   "soft_fail": true
-  }
- ],
+ "failed": [],
  "frozen": false,
  "prev": null
 }
