@@ -36,20 +36,24 @@ UA = "wxq-copilot/0.1 (personal research, 1 req/day)"
 
 # 端点：name → 候选 [(method, path), ...]（按顺序试，第一个 code==1 的胜出）
 #
-# **为什么给候选**：2026-12-05 实测，机房 IP 下 `version=v1` 的 rankings/trends 返回
-# 「该版本数据暂无」——不是限流，是数据版本换了。equipment-fit 不受影响（它不带 version）。
-RANKING_VERSIONS = ["v1", "v2", "v3", "v4"]
+# **为什么给候选**：2026-12-05 实测，机房 IP 下 `version=v1..v4` 的 rankings/trends 全部
+# 返回「该版本数据暂无」。对照上游 zerozhh/wxq-lab 最新 `fetch-meta.mjs`——
+# **它已经不带 version 参数了**（`?time=7` 即可）。所以「无 version」必须是第一个候选。
+# equipment-fit 一直不带 version，不受影响。
+RANKING_VERSIONS = ("v1", "v2", "v3", "v4")
 
 
-def _cands(tpl: str) -> list[tuple[str, str]]:
-    return [("GET", tpl.format(v=v)) for v in RANKING_VERSIONS]
+def _cands(path: str, extra_q: str = "") -> list[tuple[str, str]]:
+    base = f"{path}?time=7{extra_q}"
+    return ([("GET", base)] +
+            [("GET", f"{base}&version={v}") for v in RANKING_VERSIONS])
 
 
 ENDPOINTS = {
-    "rankings-heroes": _cands("/rankings/heroes?time=7&version={v}"),
-    "rankings-equipment": _cands("/rankings/equipment?time=7&version={v}"),
+    "rankings-heroes": _cands("/rankings/heroes"),
+    "rankings-equipment": _cands("/rankings/equipment"),
     "equipment-fit": [("POST", "/equipment-fit")],
-    "trend-hero": _cands("/ranking-trends?type=hero&time=7&version={v}"),
+    "trend-hero": _cands("/ranking-trends", "&type=hero"),
 }
 
 
