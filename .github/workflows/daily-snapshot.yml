@@ -1,0 +1,56 @@
+# 每日环境情报快照（GitHub Actions）
+#
+# 为什么用 Actions 而不是本地：api.datatft.com 对本机 IP 限流（42000，时封时解），
+# 机房 IP 稳定。见 docs/RESEARCH-2026-12-05-mcp-update.md
+#
+# 护栏：tools/fetch_meta.py 内置「软失败识别」+「冻结判定」，
+#       数据源返回 42000 或内容与上一份完全相同 → 不覆盖、如实标记。
+#
+# 手动触发：gh workflow run daily-snapshot
+name: daily-snapshot
+
+on:
+  schedule:
+    - cron: '53 0 * * *'      # UTC 00:53 = 北京 08:53
+  workflow_dispatch:
+  # 推送即触发：只对抓取流水线自身变更生效，方便部署后立即验证机房 IP 是否可用
+  push:
+    paths:
+      - 'tools/fetch_meta.py'
+      - '.github/workflows/daily-snapshot.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 拉取当日快照（rankings / equipment-fit / trends）
+        env:
+          TZ: Asia/Shanghai
+        run: python3 tools/fetch_meta.py
+
+      - name: 提交回仓库
+        run: |
+          git config user.name  wxq-copilot-bot
+          git config user.email wxq-copilot-bot@users.noreply.github.com
+          DATE=$(TZ=Asia/Shanghai date +%F)
+          if [ -d "data/meta/$DATE" ]; then
+            git add -f "data/meta/$DATE"
+            git commit -m "snapshot $DATE (actions)" || echo "无新数据，跳过提交"
+            git push
+          else
+            echo "本次未产生快照（限流或冻结），跳过提交"
+          fi
