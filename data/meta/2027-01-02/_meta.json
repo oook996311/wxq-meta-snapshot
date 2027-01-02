@@ -1,0 +1,14 @@
+{
+ "date": "2027-01-02",
+ "fetched_at": "2027-01-02T15:16:31+08:00",
+ "source": "api.datatft.com/wzwxq（社区统计，第 4 档证据）",
+ "files": {
+  "rankings-heroes": "c12988e17e4eb1df",
+  "rankings-equipment": "2b18d9a709bfee81",
+  "equipment-fit": "5136e7d02c068421",
+  "trend-hero": "e1bcbf5990a37220"
+ },
+ "failed": [],
+ "frozen": false,
+ "prev": "2027-01-01"
+}
